@@ -33,14 +33,15 @@ export function parseOaOAuthCallback(searchParams: URLSearchParams): OaOAuthCall
   };
 }
 
+/**
+ * `message` trên URL khi `status=error` là chuỗi tiếng Anh cho support (vd `Zalo authorization failed: access_denied`),
+ * nên chỉ hiện câu chung tiếng Việt (guide §6.2.3, 2026-12-03).
+ */
 export function oaOAuthBannerMessage(result: OaOAuthCallbackResult): string {
   if (result.status === "success") {
     return "Đã kết nối Zalo Official Account thành công.";
   }
-  const detail = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("message") : null;
-  return detail?.trim()
-    ? `Kết nối Zalo OA thất bại: ${detail}`
-    : "Kết nối Zalo OA thất bại. Vui lòng thử lại.";
+  return "Kết nối OA chưa thành công, vui lòng thử lại.";
 }
 
 export const OA_PENDING_WORKSPACE_KEY = "comvia_oa_pending_workspace";

@@ -35,13 +35,11 @@ function needsReconnect(status: string) {
   return s === "TOKEN_EXPIRED" || s === "RECONNECT_REQUIRED" || s === "CONNECTION_ERROR";
 }
 
-export function OaInfoBox({
-  className,
-  refreshAfterOAuth = false,
-}: {
-  className?: string;
-  refreshAfterOAuth?: boolean;
-}) {
+/**
+ * Không cần chờ/poll sau khi quay về từ Zalo: BE lưu token trước khi redirect nên `GET /oa` lúc mount
+ * đã thấy `CONNECTED` (guide §6.2.3, 2026-12-03).
+ */
+export function OaInfoBox({ className }: { className?: string }) {
   const params = useParams();
   const workspaceId = params.workspaceId as string;
   const { role } = useWorkspaceContext();
@@ -66,29 +64,6 @@ export function OaInfoBox({
   const connection = record?.connection;
   const statusUpper = (connection?.status ?? "NOT_CONNECTED").toUpperCase();
   const connected = statusUpper === "CONNECTED";
-
-  useEffect(() => {
-    if (!refreshAfterOAuth || connected) return;
-
-    let cancelled = false;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let attempts = 0;
-
-    const poll = () => {
-      void refetch().finally(() => {
-        attempts += 1;
-        if (!cancelled && attempts < 5) {
-          retryTimer = setTimeout(poll, 1500);
-        }
-      });
-    };
-
-    poll();
-    return () => {
-      cancelled = true;
-      if (retryTimer) clearTimeout(retryTimer);
-    };
-  }, [connected, refetch, refreshAfterOAuth]);
 
   const avatarUrl = useMemo(() => resolvePublicAssetUrl(record?.avatarUrl), [record?.avatarUrl]);
 

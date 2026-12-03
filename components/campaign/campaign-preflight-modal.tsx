@@ -1,7 +1,8 @@
 "use client";
 
-import { oaBlockedMessage } from "@/lib/oa-guard";
+import { isOaSendable, oaBlockedMessage, oaNeedsReconnectWarning } from "@/lib/oa-guard";
 import Link from "next/link";
+import { OaReconnectWarning } from "@/components/oa/oa-reconnect-warning";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { EntityStatusBadge } from "@/components/ui/entity-status-badge";
@@ -51,12 +52,13 @@ export function CampaignPreflightModal({
       : null;
   const balanceOk = balance != null && Number.isFinite(balance);
   const sufficient = total != null && balanceOk ? balance >= total : null;
-  const oaConnected = (data.oaStatus ?? "").toUpperCase() === "CONNECTED";
+  /** `TOKEN_EXPIRED`/`CONNECTION_ERROR` vẫn chạy được: BE tự làm mới token (guide §6.3). */
+  const oaSendable = isOaSendable(data.oaStatus);
   const templateApproved = (data.templateStatus ?? "").toUpperCase() === "APPROVED";
 
   const canRun =
     data.rowCount > 0 &&
-    oaConnected &&
+    oaSendable &&
     templateApproved &&
     (sufficient === true || sufficient === null);
 
@@ -127,8 +129,10 @@ export function CampaignPreflightModal({
       {data.rowCount === 0 ? (
         <p className="text-sm text-danger">Chưa có dữ liệu — hãy tải CSV mẫu, điền và upload trước khi gửi.</p>
       ) : null}
-      {!oaConnected ? (
+      {!oaSendable ? (
         <p className="text-sm text-danger">{oaBlockedMessage(data.oaStatus)}</p>
+      ) : oaNeedsReconnectWarning(data.oaStatus) ? (
+        <OaReconnectWarning workspaceId={workspaceId} />
       ) : null}
       {!templateApproved ? (
         <p className="text-sm text-danger">Mẫu tin chưa được duyệt — không thể gửi chiến dịch.</p>

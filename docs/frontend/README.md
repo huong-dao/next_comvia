@@ -18,6 +18,8 @@
 
 ## Quy tắc nhận yêu cầu
 
+10. [FE — Việc cần làm sau thay đổi OA/Zalo — 2026-12-03](./fe-oa-zalo-2026-12-03.md): **chỉ việc FE phải làm** — không khóa gửi khi OA `TOKEN_EXPIRED`, mã lỗi `OA_TOKEN_REFRESH_FAILED`, hiển thị "Đã nhận" (`providerDeliveredAt`), trang kết quả kết nối OA.
+
 - Chỉ triển khai thay đổi API sau khi BE phát hành handoff có task ID, role, request/response, validation và acceptance criteria.
 - Không tự thêm endpoint, field, quyền hoặc state machine chưa có trong guide.
 - Gửi câu hỏi UX/contract lại BE theo [PO-to-FE handoff](../planning/po-to-fe-handoff.md).

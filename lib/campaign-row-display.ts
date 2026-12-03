@@ -1,4 +1,4 @@
-import { describeFailure, stripReconciliationPrefix } from "@/lib/message-failure";
+import { describeFailure, parseFailure, stripReconciliationPrefix } from "@/lib/message-failure";
 
 export type CampaignDataRow = {
   id: string;
@@ -50,6 +50,18 @@ export function campaignRowReason(row: CampaignDataRow): CampaignRowReason | nul
     detail: failure.detail,
     tone: status === "FAILED" || !status ? "danger" : "muted",
   };
+}
+
+/**
+ * Campaign PAUSED với `OA_DISCONNECTED` nhưng thật ra là Zalo lỗi tạm thời (guide, 2026-12-03): mọi dòng
+ * `PENDING` có lý do chờ đều mang mã `OA_TOKEN_REFRESH_FAILED`. Lẫn với mã khác (vd `OA_TOKEN_EXPIRED`)
+ * → coi như OA mất kết nối, vẫn dẫn user đi kết nối lại.
+ */
+export function isPausedByTokenRefreshFailure(pendingRows?: CampaignDataRow[] | null): boolean {
+  const codes = (pendingRows ?? [])
+    .map((row) => parseFailure(row.failureReason)?.code)
+    .filter((code) => code !== undefined);
+  return codes.length > 0 && codes.every((code) => code === "OA_TOKEN_REFRESH_FAILED");
 }
 
 export function payloadToStringMap(payload?: Record<string, unknown> | null): Record<string, string> {

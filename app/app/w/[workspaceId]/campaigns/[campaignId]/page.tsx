@@ -30,6 +30,7 @@ import { formatComviaError } from "@/lib/api-message";
 import { localizeCsvErrors } from "@/lib/campaign-csv-errors";
 import {
   campaignRowReason,
+  isPausedByTokenRefreshFailure,
   payloadToStringMap,
   type CampaignDataRow,
 } from "@/lib/campaign-row-display";
@@ -37,7 +38,7 @@ import { comviaDownloadBlob } from "@/lib/comvia-download";
 import { ComviaApiError, comviaFetch, comviaMultipartFetch, resolvePublicAssetUrl } from "@/lib/comviaFetch";
 import { getAccessToken, getStoredUser } from "@/lib/auth";
 import { workspacePath } from "@/lib/paths";
-import { ensureOaConnected } from "@/lib/oa-guard";
+import { ensureOaSendable } from "@/lib/oa-guard";
 import { isSubscriptionBlockedError } from "@/lib/subscription";
 import { type TemplateCtaButton } from "@/lib/template-cta";
 import { useClientPagination } from "@/lib/use-client-pagination";
@@ -89,7 +90,8 @@ type OaPreviewAsset = { logoLightUrl?: string | null };
 
 type WalletBalance = { balance?: string };
 
-type OaStatus = { status?: string; oaName?: string };
+/** `oaName` có thể `null` (Zalo không trả tên OA) → hiển thị `oaId`. */
+type OaStatus = { status?: string; oaName?: string | null; oaId?: string | null };
 
 type MessagePricingConfig = { defaultMessageUnitPrice?: number | string };
 
@@ -266,6 +268,8 @@ export default function CampaignDetailPage() {
   const isLocked = ["RUNNING", "CANCELLED"].includes(statusUpper);
   const pendingCount = pendingRows?.length ?? 0;
   const pausedByOa = statusUpper === "PAUSED" && campaign?.pauseReason === "OA_DISCONNECTED";
+  /** Ngoại lệ của OA_DISCONNECTED: Zalo lỗi tạm thời lúc làm mới token, OA vẫn kết nối → chỉ cần bấm Tiếp tục. */
+  const pausedByOaRefresh = pausedByOa && isPausedByTokenRefreshFailure(pendingRows);
   const pausedBySubscription = statusUpper === "PAUSED" && campaign?.pauseReason === "SUBSCRIPTION_EXPIRED";
   /** Đang dừng có lý do: chỉ cho "Tiếp tục"; Retry/Reconcile/Execute bị ẩn (server trả lỗi tiếng Anh không có `code`). */
   const pausedByReason = pausedByOa || pausedBySubscription;
@@ -401,7 +405,7 @@ export default function CampaignDetailPage() {
         templateName: campaign.template?.name ?? campaign.template?.code,
         templateStatus: campaign.template?.status,
         oaStatus: oaStatusRes.status,
-        oaName: oaStatusRes.oaName,
+        oaName: oaStatusRes.oaName ?? oaStatusRes.oaId ?? undefined,
         rowCount: count,
         campaignUnitPrice: campaign.unitPriceAtCreate,
         templateUnitPrice: campaign.template?.unitPricePerMessage,
@@ -425,7 +429,8 @@ export default function CampaignDetailPage() {
     setSubscriptionBlock(null);
     try {
       // Kiểm tra lại OA ngay trước khi gửi/gửi lại: trạng thái lúc mở hộp xác nhận có thể đã cũ.
-      const oaGuard = await ensureOaConnected(workspaceId, token);
+      // TOKEN_EXPIRED/CONNECTION_ERROR vẫn cho chạy và gửi lại (BE tự làm mới token).
+      const oaGuard = await ensureOaSendable(workspaceId, token);
       if (!oaGuard.ok) {
         setPreflightOpen(false);
         setMsg(oaGuard.message);
@@ -795,14 +800,27 @@ export default function CampaignDetailPage() {
 
       {pausedByOa ? (
         <Card className="mb-6 space-y-2 border-warning">
-          <p className="text-sm font-semibold text-foreground">Chiến dịch đang tạm dừng vì Zalo OA mất kết nối</p>
-          <p className="text-sm text-muted-foreground">
-            Các tin chưa gửi vẫn được giữ nguyên (trạng thái chờ gửi) và tiền đã được giữ sẵn, sẽ không bị trừ lại. Hãy{" "}
-            <Link className="font-medium text-primary underline" href={workspacePath(workspaceId, "oa")}>
-              kết nối lại Zalo OA
-            </Link>{" "}
-            rồi bấm “Tiếp tục”.
-          </p>
+          {pausedByOaRefresh ? (
+            <>
+              <p className="text-sm font-semibold text-foreground">Chiến dịch đang tạm dừng vì Zalo tạm thời lỗi</p>
+              <p className="text-sm text-muted-foreground">
+                Zalo OA vẫn đang kết nối, chỉ là lúc gửi hệ thống chưa làm mới được kết nối với Zalo. Các tin chưa gửi
+                vẫn được giữ nguyên (trạng thái chờ gửi) và tiền đã được giữ sẵn, sẽ không bị trừ lại. Bấm “Tiếp tục” để
+                chạy lại.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-foreground">Chiến dịch đang tạm dừng vì Zalo OA mất kết nối</p>
+              <p className="text-sm text-muted-foreground">
+                Các tin chưa gửi vẫn được giữ nguyên (trạng thái chờ gửi) và tiền đã được giữ sẵn, sẽ không bị trừ lại. Hãy{" "}
+                <Link className="font-medium text-primary underline" href={workspacePath(workspaceId, "oa")}>
+                  kết nối lại Zalo OA
+                </Link>{" "}
+                rồi bấm “Tiếp tục”.
+              </p>
+            </>
+          )}
           <div>
             <Button type="button" icon={<HiOutlinePlay className="size-4" />} disabled={busy} onClick={() => void resumeCampaign()}>
               Tiếp tục

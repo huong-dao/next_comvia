@@ -31,6 +31,8 @@ const FAILURE_LABELS: Record<string, string> = {
   OA_NOT_CONNECTED: "Official Account chưa kết nối với Zalo",
   OA_TOKEN_MISSING: "Thiếu token Official Account, cần kết nối lại",
   OA_TOKEN_EXPIRED: "Token Official Account đã hết hạn, cần kết nối lại",
+  // 2026-12-03: BE không gọi được Zalo để làm mới token; OA vẫn kết nối, tin chưa gửi, không tính phí.
+  OA_TOKEN_REFRESH_FAILED: "Chưa làm mới được kết nối Zalo OA, vui lòng thử lại sau",
   WORKSPACE_INACTIVE: "Workspace đang bị khóa",
   WALLET_NOT_INITIALIZED: "Ví chưa được khởi tạo",
   INSUFFICIENT_CREDIT: "Số dư không đủ để gửi tin",

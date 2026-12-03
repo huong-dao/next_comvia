@@ -33,8 +33,9 @@ const TONE_MAP: Record<string, "active" | "pending" | "error" | "neutral"> = {
   CANCELLED: "error",
   UNKNOWN: "neutral",
   NOT_CONNECTED: "neutral",
-  TOKEN_EXPIRED: "error",
-  CONNECTION_ERROR: "error",
+  // Vẫn gửi được (BE tự làm mới token, 2026-12-03) → cảnh báo, không tô như lỗi.
+  TOKEN_EXPIRED: "pending",
+  CONNECTION_ERROR: "pending",
   RECONNECT_REQUIRED: "pending",
 };
 

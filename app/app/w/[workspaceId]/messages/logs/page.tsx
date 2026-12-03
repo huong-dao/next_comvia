@@ -25,6 +25,11 @@ type LogRow = {
   costAtTime?: string | null;
   /** `"<CODE>: <chi tiết>"` (log từ 2026-11-23); log cũ là chuỗi thô, không có mã. */
   errorCode?: string | null;
+  /**
+   * Giờ Zalo xác nhận tin tới Zalo Mobile người nhận (webhook, 2026-12-03). `null` = chưa có xác nhận,
+   * KHÔNG phải thất bại (Zalo không có sự kiện "không nhận được").
+   */
+  providerDeliveredAt?: string | null;
 };
 
 /** BE giới hạn limit là số nguyên trong khoảng 1–100. */
@@ -215,8 +220,21 @@ export default function MessageLogsPage() {
             {
               key: "st",
               header: "Trạng thái",
-              cell: (r) =>
-                r.status ? <EntityStatusBadge value={r.status} kind="message" /> : "—",
+              cell: (r) => {
+                if (!r.status) return "—";
+                const delivered =
+                  r.status.toUpperCase() === "SUCCESS" && r.providerDeliveredAt
+                    ? formatSentAt(r.providerDeliveredAt)
+                    : null;
+                return (
+                  <div className="space-y-1">
+                    <EntityStatusBadge value={r.status} kind="message" />
+                    {delivered && delivered !== "—" ? (
+                      <p className="text-xs text-success">Đã nhận lúc {delivered}</p>
+                    ) : null}
+                  </div>
+                );
+              },
             },
             {
               key: "reason",

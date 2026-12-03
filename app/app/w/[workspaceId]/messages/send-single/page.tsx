@@ -14,7 +14,8 @@ import { useCanSend } from "@/components/subscription/subscription-provider";
 import { TemplatePreview, type TemplateMessageType } from "@/components/template/preview/template-preview";
 import { isWorkspaceOwner, useWorkspaceContext } from "@/components/workspace/workspace-gate";
 import { ComviaApiError, comviaFetch, resolvePublicAssetUrl } from "@/lib/comviaFetch";
-import { ensureOaConnected } from "@/lib/oa-guard";
+import { OaReconnectWarning } from "@/components/oa/oa-reconnect-warning";
+import { ensureOaSendable, oaNeedsReconnectWarning } from "@/lib/oa-guard";
 import { isSubscriptionBlockedError } from "@/lib/subscription";
 import { getAccessToken } from "@/lib/auth";
 import { type TemplateCtaButton } from "@/lib/template-cta";
@@ -205,7 +206,7 @@ export default function SendSinglePage() {
     setSending(true);
     setSubscriptionBlock(null);
     try {
-      const oaGuard = await ensureOaConnected(workspaceId, token);
+      const oaGuard = await ensureOaSendable(workspaceId, token);
       if (!oaGuard.ok) {
         showAlert({ type: "error", message: oaGuard.message });
         return;
@@ -331,6 +332,7 @@ export default function SendSinglePage() {
           {subscriptionBlock ? (
             <SubscriptionBlockedNotice message={subscriptionBlock} workspaceId={workspaceId} owner={owner} />
           ) : null}
+          {oaNeedsReconnectWarning(data?.oa?.status) ? <OaReconnectWarning workspaceId={workspaceId} /> : null}
           <Button
             icon={<HiOutlinePaperAirplane className="size-4" />}
             type="button"
