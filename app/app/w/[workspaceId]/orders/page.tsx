@@ -44,7 +44,7 @@ export default function OrdersListPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Billing" title="Đơn hàng" description="Danh sách order theo workspace." />
+      <PageHeader eyebrow="Billing" title="Đơn hàng" />
 
       <SimpleTable
         rows={rows}
