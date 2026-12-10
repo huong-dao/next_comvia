@@ -135,6 +135,8 @@ const navItems: NavItem[] = [
     icon: HiOutlineKey,
     href: (w) => workspacePath(w, "api-keys"),
     isActive: (p, w) => p.startsWith(workspacePath(w, "api-keys")),
+    // API guide mục 10 "API Key Management (owner)".
+    ownerOnly: true,
   },
   // {
   //   label: "Cài đặt",
