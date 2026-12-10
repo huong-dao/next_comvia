@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentType } from "react";
+import { useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -27,7 +27,8 @@ import { APP_PATHS, workspacePath } from "@/lib/paths";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { resolveWorkspaceIdFromPath } from "@/lib/workspace-session";
 import { SidebarUserCard } from "@/components/layout/sidebar-user-card";
-import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
+import { WorkspaceSwitcher, type WorkspaceRow } from "@/components/layout/workspace-switcher";
+import { isWorkspaceOwner } from "@/components/workspace/workspace-gate";
 import Image from "next/image";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useStoredRole } from "@/lib/template-library";
@@ -41,6 +42,8 @@ type NavItem = {
   appLevel?: boolean;
   /** Ẩn với các role này (user.role viết hoa). */
   hideForRoles?: string[];
+  /** Chỉ hiện khi user là OWNER của workspace đang chọn (ẩn cho tới khi biết role). */
+  ownerOnly?: boolean;
 };
 
 /** Cùng thứ tự & nhãn như layout ban đầu; href map sang route thật trong app. */
@@ -112,6 +115,14 @@ const navItems: NavItem[] = [
     href: (w) => workspacePath(w, "subscription"),
     isActive: (p, w) => p.startsWith(workspacePath(w, "subscription")),
   },
+  {
+    // Chỉ OWNER được đọc order (API guide mục 11.2) — MEMBER gọi sẽ 403.
+    label: "Đơn hàng",
+    icon: HiOutlineShoppingCart,
+    href: (w) => workspacePath(w, "orders"),
+    isActive: (p, w) => p.startsWith(workspacePath(w, "orders")),
+    ownerOnly: true,
+  },
   // {
   //   label: "Ví tiền",
   //   icon: HiOutlineCreditCard,
@@ -167,6 +178,16 @@ export function WorkspaceSidebar({
   // Đọc role sau khi mount (useStoredRole) để SSR/hydration không lệch → menu theo role luôn hiện đúng.
   const userRole = useStoredRole() ?? "";
   const isAdmin = userRole === "ADMIN";
+  // Role trong workspace (OWNER/MEMBER) lấy từ danh sách mà WorkspaceSwitcher đã tải, không gọi API thêm.
+  const [workspaces, setWorkspaces] = useState<WorkspaceRow[]>([]);
+  const workspaceRole = useMemo(
+    () => workspaces.find((w) => w.id === currentWorkspaceId)?.role ?? null,
+    [workspaces, currentWorkspaceId],
+  );
+  const isOwner = isWorkspaceOwner(workspaceRole);
+  const visibleNavItems = navItems.filter(
+    (item) => !item.hideForRoles?.includes(userRole) && (!item.ownerOnly || isOwner),
+  );
 
   return (
     <aside
@@ -219,10 +240,11 @@ export function WorkspaceSidebar({
         <WorkspaceSwitcher
           className="mb-6"
           compact={isCompact}
+          onListChange={setWorkspaces}
         />
 
         <nav className="space-y-1">
-          {navItems.filter((item) => !item.hideForRoles?.includes(userRole)).map((item) => {
+          {visibleNavItems.map((item) => {
             const href = item.appLevel
               ? item.href("")
               : currentWorkspaceId

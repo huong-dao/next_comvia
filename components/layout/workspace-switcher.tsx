@@ -16,7 +16,7 @@ import {
   WORKSPACES_LIST_CHANGED_EVENT,
 } from "@/lib/workspace-session";
 
-type WorkspaceRow = {
+export type WorkspaceRow = {
   id: string;
   name: string;
   slug?: string;
@@ -41,9 +41,12 @@ function shortName(name: string) {
 export function WorkspaceSwitcher({
   compact = false,
   className,
+  onListChange,
 }: {
   compact?: boolean;
   className?: string;
+  /** Báo danh sách workspace (kèm `role`) mỗi lần tải xong, để sidebar ẩn/hiện mục theo role trong workspace. */
+  onListChange?: (rows: WorkspaceRow[]) => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -60,12 +63,14 @@ export function WorkspaceSwitcher({
     if (!token) return;
     try {
       const rows = await comviaFetch<WorkspaceRow[]>("/workspaces", { token });
-      setList(Array.isArray(rows) ? rows : []);
+      const nextList = Array.isArray(rows) ? rows : [];
+      setList(nextList);
+      onListChange?.(nextList);
       setLoadError(null);
     } catch {
       setLoadError("Không tải được danh sách workspace.");
     }
-  }, []);
+  }, [onListChange]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
