@@ -124,13 +124,6 @@ export default function ProfilePage() {
               {user?.status ? <EntityStatusBadge value={user.status} /> : <span className="text-muted-foreground">—</span>}
             </InfoField>
             <InfoField label="Ngày tạo">{formatDateTime(user?.createdAt)}</InfoField>
-            {user?.id ? (
-              <CopyableInfoRow
-                label="Mã tài khoản"
-                value={user.id}
-                display={<span className="font-mono text-xs">{user.id}</span>}
-              />
-            ) : null}
           </div>
           {user?.isImpersonation ? (
             <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
