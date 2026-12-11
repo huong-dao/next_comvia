@@ -9,7 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EntityStatusBadge } from "@/components/ui/entity-status-badge";
 import { Modal } from "@/components/ui/modal";
-import { WorkspaceBillingSummary, type BillingProfile } from "@/components/workspace/workspace-billing-summary";
+import {
+  WorkspaceBillingBlock,
+  canManageWorkspace,
+  type WorkspaceBillingState,
+  type WorkspaceDetail,
+  type WorkspaceListItem,
+} from "@/components/workspace/workspace-billing-summary";
 import { WorkspaceForm, type WorkspaceFormValue } from "@/components/workspace/workspace-form";
 import { getAccessToken } from "@/lib/auth";
 import { ComviaApiError, comviaFetch } from "@/lib/comviaFetch";
@@ -23,24 +29,7 @@ import {
   setActiveWorkspace,
 } from "@/lib/workspace-session";
 
-type WorkspaceRow = {
-  id: string;
-  name: string;
-  slug?: string;
-  status?: string;
-  role?: string;
-  joinedAt?: string;
-};
-
-/** Response của `GET /workspaces/:id` (BR-10). */
-type WorkspaceDetail = {
-  id: string;
-  name: string;
-  slug?: string | null;
-  status?: string;
-  role?: string;
-  billingProfile: BillingProfile | null;
-};
+type WorkspaceRow = WorkspaceListItem;
 
 /** Dựng initialValue cho WorkspaceForm từ detail (hoặc fallback list item khi GET detail lỗi). */
 function toFormValue(fallback: WorkspaceRow, detail: WorkspaceDetail | null): WorkspaceFormValue {
@@ -61,17 +50,6 @@ function toFormValue(fallback: WorkspaceRow, detail: WorkspaceDetail | null): Wo
   };
 }
 
-/**
- * Owner xem/sửa được chi tiết workspace (BR-10). Bỏ DELETED vì backend trả 403 cho
- * GET detail/PATCH khi DELETED (BR-09, TICKET-023).
- */
-function canManageWorkspace(ws: WorkspaceRow) {
-  return ws.role === "OWNER" && ws.status !== "DELETED";
-}
-
-/** Trạng thái billing hiển thị trên card: chưa có key = đang tải. */
-type CardBillingState = { status: "ok"; billing: BillingProfile | null } | { status: "error" };
-
 export default function WorkspacesListPage() {
   const router = useRouter();
   const { activeWorkspaceId } = useActiveWorkspace();
@@ -89,7 +67,7 @@ export default function WorkspacesListPage() {
 
   // Billing hiển thị sẵn trên card để Owner xem nhanh/sao chép, không phải mở popup Sửa.
   // `GET /workspaces` không trả billing nên gọi `GET /workspaces/:id` cho từng workspace Owner.
-  const [cardBilling, setCardBilling] = useState<Record<string, CardBillingState>>({});
+  const [cardBilling, setCardBilling] = useState<Record<string, WorkspaceBillingState>>({});
 
   useEffect(() => {
     const targets = (data ?? []).filter(canManageWorkspace);
@@ -100,7 +78,7 @@ export default function WorkspacesListPage() {
       targets.map((ws) => comviaFetch<WorkspaceDetail>(`/workspaces/${ws.id}`, { token })),
     ).then((results) => {
       if (cancelled) return;
-      const next: Record<string, CardBillingState> = {};
+      const next: Record<string, WorkspaceBillingState> = {};
       results.forEach((res, i) => {
         next[targets[i].id] =
           res.status === "fulfilled"
@@ -234,17 +212,7 @@ export default function WorkspacesListPage() {
                 {ws.joinedAt ? (
                   <p className="text-xs text-muted-foreground">Tham gia: {formatDateTime(ws.joinedAt)}</p>
                 ) : null}
-                {canManageWorkspace(ws) ? (
-                  billingState === undefined ? (
-                    <p className="text-xs text-muted-foreground">Đang tải thông tin billing…</p>
-                  ) : billingState.status === "error" ? (
-                    <p className="text-xs text-danger">Không tải được thông tin billing.</p>
-                  ) : billingState.billing ? (
-                    <WorkspaceBillingSummary billing={billingState.billing} />
-                  ) : (
-                    <p className="text-xs text-muted-foreground">Chưa có thông tin billing.</p>
-                  )
-                ) : null}
+                {canManageWorkspace(ws) ? <WorkspaceBillingBlock state={billingState} /> : null}
                 <div className="mt-auto flex flex-wrap gap-2">
                   {isCurrentWorkspace ? (
                     <Button size="sm" disabled>

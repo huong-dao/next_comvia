@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { HiCheck, HiOutlineClipboardDocument } from "react-icons/hi2";
+import { CopyableInfoRow } from "@/components/ui/copyable-info-row";
 import type { BillingType } from "@/components/workspace/workspace-form";
+
+/** Một dòng của `GET /workspaces` (theo membership của user). */
+export type WorkspaceListItem = {
+  id: string;
+  name: string;
+  slug?: string;
+  status?: string;
+  role?: string;
+  joinedAt?: string;
+};
 
 /**
  * Billing profile trả về từ `GET /workspaces/:id` (BR-10). Field theo `billingType`
@@ -20,52 +29,35 @@ export type BillingProfile = {
   representativeName?: string | null;
 };
 
+/** Response của `GET /workspaces/:id` (BR-10). */
+export type WorkspaceDetail = {
+  id: string;
+  name: string;
+  slug?: string | null;
+  status?: string;
+  role?: string;
+  billingProfile: BillingProfile | null;
+};
+
+/**
+ * Owner xem/sửa được chi tiết workspace (BR-10). Bỏ DELETED vì backend trả 403 cho
+ * GET detail/PATCH khi DELETED (BR-09, TICKET-023).
+ */
+export function canManageWorkspace(ws: Pick<WorkspaceListItem, "role" | "status">) {
+  return ws.role === "OWNER" && ws.status !== "DELETED";
+}
+
+/** Trạng thái tải billing: `undefined` = đang tải. */
+export type WorkspaceBillingState = { status: "ok"; billing: BillingProfile | null } | { status: "error" };
+
 const BILLING_TYPE_LABELS: Record<BillingType, string> = {
   ORGANIZATION: "Tổ chức",
   INDIVIDUAL: "Cá nhân",
 };
 
-/** Một dòng thông tin (nhãn trên, giá trị dưới) kèm nút sao chép. */
-function CopyableInfoRow({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-    } catch {
-      // Clipboard bị chặn (quyền/môi trường) — bỏ qua, không chặn UI.
-    }
-  }
-
-  return (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-        <p className="break-words text-sm text-foreground">{value}</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => void copy()}
-        aria-label={`Sao chép ${label.toLowerCase()}`}
-        title={copied ? "Đã sao chép" : "Sao chép"}
-        className="mt-1 shrink-0 rounded-md p-1 text-muted-foreground transition hover:bg-surface-muted hover:text-foreground"
-      >
-        {copied ? <HiCheck className="size-4 text-success" /> : <HiOutlineClipboardDocument className="size-4" />}
-      </button>
-    </div>
-  );
-}
-
 /**
- * Tóm tắt thông tin billing của workspace trên card danh sách (Owner) để xem nhanh/sao chép
- * mà không phải mở popup "Sửa Workspace". Chỉ hiện field có giá trị, theo đúng `billingType`.
+ * Tóm tắt thông tin billing của workspace (Owner) để xem nhanh/sao chép mà không phải mở
+ * popup "Sửa Workspace". Chỉ hiện field có giá trị, theo đúng `billingType`.
  */
 export function WorkspaceBillingSummary({ billing }: { billing: BillingProfile }) {
   const isOrg = billing.billingType === "ORGANIZATION";
@@ -89,12 +81,15 @@ export function WorkspaceBillingSummary({ billing }: { billing: BillingProfile }
   return (
     <div className="rounded-xl border border-border/60 bg-surface-muted/40 px-3 py-2">
       <p className="pb-1 text-xs text-muted-foreground">
-        Billing: <span className="font-semibold text-foreground">{BILLING_TYPE_LABELS[billing.billingType] ?? billing.billingType}</span>
+        Billing:{" "}
+        <span className="font-semibold text-foreground">
+          {BILLING_TYPE_LABELS[billing.billingType] ?? billing.billingType}
+        </span>
       </p>
       {filled.length > 0 ? (
         <div className="divide-y divide-border/60">
           {filled.map((r) => (
-            <CopyableInfoRow key={r.label} label={r.label} value={r.value.trim()} />
+            <CopyableInfoRow key={r.label} label={r.label} value={r.value.trim()} className="py-1.5" />
           ))}
         </div>
       ) : (
@@ -102,4 +97,12 @@ export function WorkspaceBillingSummary({ billing }: { billing: BillingProfile }
       )}
     </div>
   );
+}
+
+/** Khối billing theo trạng thái tải (đang tải / lỗi / chưa có / có dữ liệu). */
+export function WorkspaceBillingBlock({ state }: { state: WorkspaceBillingState | undefined }) {
+  if (state === undefined) return <p className="text-xs text-muted-foreground">Đang tải thông tin billing…</p>;
+  if (state.status === "error") return <p className="text-xs text-danger">Không tải được thông tin billing.</p>;
+  if (!state.billing) return <p className="text-xs text-muted-foreground">Chưa có thông tin billing.</p>;
+  return <WorkspaceBillingSummary billing={state.billing} />;
 }
