@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { HiArrowRightOnRectangle, HiOutlineShieldCheck } from "react-icons/hi2";
+import { HiArrowRightOnRectangle, HiOutlineShieldCheck, HiOutlineUserCircle } from "react-icons/hi2";
 import { Button } from "@/components/ui/button";
 import { clearAuthSession, getAccessToken, getStoredUser, type StoredUser } from "@/lib/auth";
 import { comviaFetch } from "@/lib/comviaFetch";
@@ -50,8 +50,14 @@ export function SidebarUserCard({
   const name = user?.fullName ?? user?.email ?? "Tài khoản";
   const label = initials(user?.fullName, user?.email);
   const isStaff = user?.role?.toUpperCase() === "STAFF";
-  const showSecurity = variant === "tenant" || isStaff;
-  const securityHref = isStaff ? APP_PATHS.staffSettingsSecurity : APP_PATHS.settingsSecurity;
+  // Tenant: link "Tài khoản" → /app/profile (đổi mật khẩu nằm trong trang hồ sơ).
+  // Shell nội bộ: chỉ Staff có link "Bảo mật" → trang bảo mật của staff.
+  const accountLink =
+    variant === "tenant"
+      ? { href: APP_PATHS.profile, label: "Tài khoản", icon: HiOutlineUserCircle }
+      : isStaff
+        ? { href: APP_PATHS.staffSettingsSecurity, label: "Bảo mật", icon: HiOutlineShieldCheck }
+        : null;
 
   if (compact) {
     return (
@@ -108,13 +114,13 @@ export function SidebarUserCard({
         </div>
       )}
 
-      {showSecurity ? (
+      {accountLink ? (
         <Link
-          href={securityHref}
+          href={accountLink.href}
           className="mb-0 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
         >
-          <HiOutlineShieldCheck className="size-4 shrink-0" />
-          Bảo mật
+          <accountLink.icon className="size-4 shrink-0" />
+          {accountLink.label}
         </Link>
       ) : null}
 

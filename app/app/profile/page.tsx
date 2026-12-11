@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { HiOutlineLockClosed } from "react-icons/hi2";
 import { PageHeader } from "@/components/app/page-header";
 import { PageError, PageLoading } from "@/components/app/page-state";
 import { Button } from "@/components/ui/button";
@@ -138,7 +139,7 @@ export default function ProfilePage() {
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2 border-t border-border/60 pt-4">
-            <Button asChild size="sm" variant="ghost">
+            <Button asChild size="sm" icon={<HiOutlineLockClosed className="size-4" />}>
               <Link href={APP_PATHS.settingsSecurity}>Đổi mật khẩu</Link>
             </Button>
           </div>
