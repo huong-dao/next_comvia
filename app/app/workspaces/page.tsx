@@ -9,15 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EntityStatusBadge } from "@/components/ui/entity-status-badge";
 import { Modal } from "@/components/ui/modal";
-import {
-  WorkspaceForm,
-  type BillingType,
-  type WorkspaceFormValue,
-} from "@/components/workspace/workspace-form";
+import { WorkspaceBillingSummary, type BillingProfile } from "@/components/workspace/workspace-billing-summary";
+import { WorkspaceForm, type WorkspaceFormValue } from "@/components/workspace/workspace-form";
 import { getAccessToken } from "@/lib/auth";
 import { ComviaApiError, comviaFetch } from "@/lib/comviaFetch";
 import { APP_PATHS, workspacePath } from "@/lib/paths";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
+import { formatDateTime } from "@/lib/subscription";
 import { useComviaQuery } from "@/lib/use-comvia-query";
 import {
   getActiveWorkspaceId,
@@ -32,22 +30,6 @@ type WorkspaceRow = {
   status?: string;
   role?: string;
   joinedAt?: string;
-};
-
-/**
- * Billing profile trả về từ `GET /workspaces/:id` (BR-10). Field theo `billingType`
- * (field không thuộc loại đó = null). Chỉ Owner đọc được; `null` nếu workspace chưa có billing.
- */
-type BillingProfile = {
-  billingType: BillingType;
-  fullName?: string | null;
-  citizenId?: string | null;
-  taxCode?: string | null;
-  address?: string | null;
-  invoiceEmail?: string | null;
-  phone?: string | null;
-  companyName?: string | null;
-  representativeName?: string | null;
 };
 
 /** Response của `GET /workspaces/:id` (BR-10). */
@@ -79,6 +61,17 @@ function toFormValue(fallback: WorkspaceRow, detail: WorkspaceDetail | null): Wo
   };
 }
 
+/**
+ * Owner xem/sửa được chi tiết workspace (BR-10). Bỏ DELETED vì backend trả 403 cho
+ * GET detail/PATCH khi DELETED (BR-09, TICKET-023).
+ */
+function canManageWorkspace(ws: WorkspaceRow) {
+  return ws.role === "OWNER" && ws.status !== "DELETED";
+}
+
+/** Trạng thái billing hiển thị trên card: chưa có key = đang tải. */
+type CardBillingState = { status: "ok"; billing: BillingProfile | null } | { status: "error" };
+
 export default function WorkspacesListPage() {
   const router = useRouter();
   const { activeWorkspaceId } = useActiveWorkspace();
@@ -93,6 +86,33 @@ export default function WorkspacesListPage() {
   const { data, loading, error, refetch } = useComviaQuery(true, fetcher);
 
   const rows = data ?? [];
+
+  // Billing hiển thị sẵn trên card để Owner xem nhanh/sao chép, không phải mở popup Sửa.
+  // `GET /workspaces` không trả billing nên gọi `GET /workspaces/:id` cho từng workspace Owner.
+  const [cardBilling, setCardBilling] = useState<Record<string, CardBillingState>>({});
+
+  useEffect(() => {
+    const targets = (data ?? []).filter(canManageWorkspace);
+    const token = getAccessToken();
+    if (targets.length === 0 || !token) return;
+    let cancelled = false;
+    void Promise.allSettled(
+      targets.map((ws) => comviaFetch<WorkspaceDetail>(`/workspaces/${ws.id}`, { token })),
+    ).then((results) => {
+      if (cancelled) return;
+      const next: Record<string, CardBillingState> = {};
+      results.forEach((res, i) => {
+        next[targets[i].id] =
+          res.status === "fulfilled"
+            ? { status: "ok", billing: res.value.billingProfile ?? null }
+            : { status: "error" };
+      });
+      setCardBilling(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [data]);
 
   const enterWorkspace = useCallback(
     async (workspace: WorkspaceRow) => {
@@ -194,15 +214,16 @@ export default function WorkspacesListPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {rows.map((ws) => {
             const isCurrentWorkspace = ws.id === activeWorkspaceId;
+            const billingState = canManageWorkspace(ws) ? cardBilling[ws.id] : undefined;
 
             return (
               <Card key={ws.id} className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-lg font-semibold text-foreground">{ws.name}</p>
+                  <div className="min-w-0">
+                    <p className="break-words text-lg font-semibold text-foreground">{ws.name}</p>
                     {ws.slug ? <p className="text-xs text-muted-foreground">{ws.slug}</p> : null}
                   </div>
                   {ws.status ? <EntityStatusBadge value={ws.status} /> : null}
@@ -211,7 +232,18 @@ export default function WorkspacesListPage() {
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{ws.role}</p>
                 ) : null}
                 {ws.joinedAt ? (
-                  <p className="text-xs text-muted-foreground">Tham gia: {new Date(ws.joinedAt).toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground">Tham gia: {formatDateTime(ws.joinedAt)}</p>
+                ) : null}
+                {canManageWorkspace(ws) ? (
+                  billingState === undefined ? (
+                    <p className="text-xs text-muted-foreground">Đang tải thông tin billing…</p>
+                  ) : billingState.status === "error" ? (
+                    <p className="text-xs text-danger">Không tải được thông tin billing.</p>
+                  ) : billingState.billing ? (
+                    <WorkspaceBillingSummary billing={billingState.billing} />
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Chưa có thông tin billing.</p>
+                  )
                 ) : null}
                 <div className="mt-auto flex flex-wrap gap-2">
                   {isCurrentWorkspace ? (
@@ -228,7 +260,7 @@ export default function WorkspacesListPage() {
                     (BR-09 đính chính: backend trả 403 cho DELETED ở PATCH + GET detail;
                     ACTIVE/DISABLED/SUSPENDED vẫn cho sửa). TICKET-023.
                   */}
-                  {ws.role === "OWNER" && ws.status !== "DELETED" ? (
+                  {canManageWorkspace(ws) ? (
                     <Button size="sm" variant="ghost" onClick={() => setEditingWorkspace(ws)}>
                       Sửa Workspace
                     </Button>
