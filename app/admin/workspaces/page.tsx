@@ -1,8 +1,13 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import Link from "next/link";
-import { HiOutlineArrowTopRightOnSquare, HiOutlineNoSymbol, HiOutlineTicket, HiOutlineWallet } from "react-icons/hi2";
+import {
+  HiOutlineArrowTopRightOnSquare,
+  HiOutlineNoSymbol,
+  HiOutlineRectangleStack,
+  HiOutlineTicket,
+  HiOutlineWallet,
+} from "react-icons/hi2";
 import { FilterCard, FilterField } from "@/components/app/filter-card";
 import { PageHeader } from "@/components/app/page-header";
 import { PageError, PageLoading } from "@/components/app/page-state";
@@ -12,10 +17,10 @@ import {
   type WalletAdjustmentResult,
 } from "@/components/admin/wallet-adjustment-modal";
 import { SubscriptionGrantModal } from "@/components/admin/subscription-grant-modal";
-import { Button } from "@/components/ui/button";
 import { useAlertModal } from "@/components/ui/alert-modal";
 import { EntityStatusBadge } from "@/components/ui/entity-status-badge";
 import { Input, Select } from "@/components/ui/input";
+import { MenuActions } from "@/components/ui/menu-actions";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { SimpleTable } from "@/components/ui/simple-table";
 import { ComviaApiError, comviaFetch } from "@/lib/comviaFetch";
@@ -258,57 +263,51 @@ export default function AdminWorkspacesPage() {
                 cell: (r) => {
                   const inactive = (r.status ?? "").toUpperCase() !== "ACTIVE";
                   return (
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        title="Cấp tay một kỳ subscription (không qua thanh toán)."
-                        onClick={() => setGrantTarget(r)}
-                        icon={<HiOutlineTicket className="size-4" />}
-                      >
-                        Cấp gói
-                      </Button>
-                      <Button type="button" size="sm" variant="ghost" asChild>
-                        <Link href={`/admin/subscriptions?workspaceId=${encodeURIComponent(r.id)}`}>Gói đã cấp</Link>
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={inactive}
-                        title={
-                          inactive
-                            ? "Chỉ điều chỉnh được ví của workspace đang ACTIVE."
-                            : "Cộng/trừ số dư ví của owner workspace này."
-                        }
-                        onClick={() => setAdjustTarget(r)}
-                        icon={<HiOutlineWallet className="size-4" />}
-                      >
-                        Số dư
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={impersonating === r.id || inactive}
-                        title={inactive ? "Chỉ đăng nhập hộ được workspace đang ACTIVE." : undefined}
-                        onClick={() => void impersonateOwner(r)}
-                        icon={<HiOutlineArrowTopRightOnSquare className="size-4" />}
-                      >
-                        {impersonating === r.id ? "Đang mở..." : "Đăng nhập"}
-                      </Button>
-                      <Button
-                        className="bg-red-600 text-white"
-                        type="button"
-                        size="sm"
-                        variant="primary"
-                        disabled={busy === r.id}
-                        onClick={() => void disable(r.id)}
-                        icon={<HiOutlineNoSymbol className="size-4" />}
-                      >
-                        Ngừng kích hoạt
-                      </Button>
+                    <div className="flex items-center justify-end">
+                      <MenuActions
+                        aria-label={`Thao tác cho workspace ${r.name ?? r.id}`}
+                        items={[
+                          {
+                            key: "grant",
+                            label: "Cấp gói",
+                            icon: <HiOutlineTicket className="size-4" />,
+                            title: "Cấp tay một kỳ subscription (không qua thanh toán).",
+                            onClick: () => setGrantTarget(r),
+                          },
+                          {
+                            key: "subscriptions",
+                            label: "Gói đã cấp",
+                            icon: <HiOutlineRectangleStack className="size-4" />,
+                            href: `/admin/subscriptions?workspaceId=${encodeURIComponent(r.id)}`,
+                          },
+                          {
+                            key: "balance",
+                            label: "Số dư",
+                            icon: <HiOutlineWallet className="size-4" />,
+                            disabled: inactive,
+                            title: inactive
+                              ? "Chỉ điều chỉnh được ví của workspace đang ACTIVE."
+                              : "Cộng/trừ số dư ví của owner workspace này.",
+                            onClick: () => setAdjustTarget(r),
+                          },
+                          {
+                            key: "impersonate",
+                            label: impersonating === r.id ? "Đang mở..." : "Đăng nhập",
+                            icon: <HiOutlineArrowTopRightOnSquare className="size-4" />,
+                            disabled: impersonating === r.id || inactive,
+                            title: inactive ? "Chỉ đăng nhập hộ được workspace đang ACTIVE." : undefined,
+                            onClick: () => void impersonateOwner(r),
+                          },
+                          {
+                            key: "disable",
+                            label: "Ngừng kích hoạt",
+                            icon: <HiOutlineNoSymbol className="size-4" />,
+                            danger: true,
+                            disabled: busy === r.id,
+                            onClick: () => void disable(r.id),
+                          },
+                        ]}
+                      />
                     </div>
                   );
                 },
