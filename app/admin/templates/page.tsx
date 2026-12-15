@@ -16,7 +16,9 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { comviaFetch } from "@/lib/comviaFetch";
 import { TEMPLATE_STATUS_LABELS } from "@/lib/status-labels";
 import { useClientPagination } from "@/lib/use-client-pagination";
+import { computeTemplateSendPrice } from "@/lib/template-pricing";
 import { useComviaQuery } from "@/lib/use-comvia-query";
+import { formatVND } from "@/lib/utils";
 
 /** Số OA nạp cho ô chọn — đủ phủ danh sách hiện tại mà không kéo cả bảng về client. */
 const OA_OPTIONS_LIMIT = 200;
@@ -29,7 +31,12 @@ type TemplateRow = {
   workspace?: { id?: string; name?: string };
   oaConnection?: { id?: string; oaId?: string; oaName?: string; name?: string };
   updatedAt?: string;
+  /** `null` = dùng giá mặc định hệ thống. */
+  unitPricePerMessage?: number | string | null;
+  ctaButtons?: { unitPrice?: number | string | null; defaultUnitPrice?: number | string | null }[];
 };
+
+type MessagePricingConfig = { defaultMessageUnitPrice?: number | string | null };
 
 type TemplateListResponse = { items?: TemplateRow[]; data?: TemplateRow[]; total?: number } | TemplateRow[];
 
@@ -61,6 +68,13 @@ export default function AdminTemplatesPage() {
     [],
   );
   const { data: oaData, loading: oaLoading } = useComviaQuery(true, oaFetcher);
+
+  const pricingFetcher = useCallback(
+    (token: string) => comviaFetch<MessagePricingConfig>("/admin/config/message-pricing", { token }),
+    [],
+  );
+  const { data: pricingData } = useComviaQuery(true, pricingFetcher);
+  const defaultPrice = pricingData?.defaultMessageUnitPrice;
 
   const oaRows = useMemo(() => (Array.isArray(oaData) ? oaData : oaData?.items ?? oaData?.data ?? []), [oaData]);
 
@@ -205,6 +219,31 @@ export default function AdminTemplatesPage() {
               { key: "code", header: "Mã", cell: (row) => row.code ?? "—" },
               { key: "workspace", header: "Workspace", cell: (row) => row.workspace?.name ?? row.workspace?.id ?? "—" },
               { key: "oa", header: "Zalo OA", cell: (row) => oaNameOf(row) },
+              {
+                key: "price",
+                header: "Giá tiền",
+                cell: (row) => {
+                  const price = computeTemplateSendPrice({
+                    templatePrice: row.unitPricePerMessage,
+                    defaultPrice,
+                    ctaButtons: row.ctaButtons,
+                  });
+                  if (!price) return "—";
+                  return (
+                    <div
+                      className="whitespace-nowrap"
+                      title={`Giá mẫu ${formatVND(price.base)} + CTA ${formatVND(price.cta)}`}
+                    >
+                      <p className="font-medium text-foreground">{formatVND(price.total)}</p>
+                      {price.cta > 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          {formatVND(price.base)} + {formatVND(price.cta)} CTA
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                },
+              },
               { key: "status", header: "Trạng thái", cell: (row) => row.status ? <EntityStatusBadge value={row.status} label={TEMPLATE_STATUS_LABELS[row.status.toUpperCase()]} /> : "—" },
               { key: "updated", header: "Cập nhật", cell: (row) => row.updatedAt ? new Date(row.updatedAt).toLocaleString("vi-VN") : "—" },
             ]}
