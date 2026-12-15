@@ -23,11 +23,12 @@ import { Input, Select } from "@/components/ui/input";
 import { MenuActions } from "@/components/ui/menu-actions";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { SimpleTable } from "@/components/ui/simple-table";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ComviaApiError, comviaFetch } from "@/lib/comviaFetch";
 import { getAccessToken, getStoredUser, type ImpersonationMeta, type StoredUser } from "@/lib/auth";
-import { formatDateTime, type AdminSubscription } from "@/lib/subscription";
+import { formatDateOnly, formatDateTime, type AdminSubscription } from "@/lib/subscription";
 import { useComviaQuery } from "@/lib/use-comvia-query";
-import { formatVND } from "@/lib/utils";
+import { formatVND, formatVNDOrDash } from "@/lib/utils";
 
 const PAGE_SIZE = 30;
 const STATUS_OPTIONS = [
@@ -38,6 +39,21 @@ const STATUS_OPTIONS = [
   { value: "DELETED", label: "ĐÃ XÓA" },
 ];
 
+type WsOwner = {
+  id: string;
+  fullName?: string | null;
+  email?: string | null;
+  /** SĐT lấy từ hồ sơ xuất hóa đơn của workspace, KHÔNG phải SĐT đăng ký của user. */
+  billingPhone?: string | null;
+};
+
+type WsSubscription = {
+  state: "ACTIVE" | "UPCOMING" | "EXPIRED";
+  startsAt: string;
+  endsAt: string;
+  planName?: string | null;
+};
+
 type WsRow = {
   id: string;
   name?: string;
@@ -45,6 +61,17 @@ type WsRow = {
   ownerUserId?: string;
   status?: string;
   createdAt?: string;
+  owner?: WsOwner | null;
+  /** Số dư ví của owner (VND). Ví gắn với user nên các workspace cùng owner hiện cùng số dư. */
+  walletBalance?: number | null;
+  /** `null` = workspace chưa từng có gói. */
+  subscription?: WsSubscription | null;
+};
+
+const SUBSCRIPTION_BADGE: Record<WsSubscription["state"], { label: string; tone: "active" | "pending" | "error" }> = {
+  ACTIVE: { label: "Có", tone: "active" },
+  UPCOMING: { label: "Sắp bắt đầu", tone: "pending" },
+  EXPIRED: { label: "Hết hạn", tone: "error" },
 };
 
 type WsListResponse = {
@@ -247,6 +274,51 @@ export default function AdminWorkspacesPage() {
             getRowKey={(r) => r.id}
             columns={[
               { key: "n", header: "Tên", cell: (r) => r.name ?? "—" },
+              {
+                key: "o",
+                header: "Owner",
+                cell: (r) => {
+                  const o = r.owner;
+                  if (!o) return "—";
+                  return (
+                    <div className="min-w-[180px] space-y-0.5">
+                      <p className="font-medium text-foreground">{o.fullName || "—"}</p>
+                      <p className="break-all text-xs text-muted-foreground">{o.email || "—"}</p>
+                      <p className="text-xs text-muted-foreground" title="Lấy từ hồ sơ xuất hóa đơn của workspace">
+                        SĐT hóa đơn: {o.billingPhone || "—"}
+                      </p>
+                    </div>
+                  );
+                },
+              },
+              {
+                key: "w",
+                header: "Ví",
+                cell: (r) => (
+                  <span className="whitespace-nowrap font-medium">{formatVNDOrDash(r.walletBalance)}</span>
+                ),
+              },
+              {
+                key: "sub",
+                header: "Subscription",
+                cell: (r) => {
+                  const sub = r.subscription;
+                  if (!sub) return <StatusBadge tone="neutral">Không</StatusBadge>;
+                  const badge = SUBSCRIPTION_BADGE[sub.state];
+                  return (
+                    <div className="space-y-1">
+                      <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+                      {sub.planName ? <p className="text-xs font-medium text-foreground">{sub.planName}</p> : null}
+                      <p className="whitespace-nowrap text-xs text-muted-foreground">
+                        Bắt đầu: {formatDateOnly(sub.startsAt)}
+                      </p>
+                      <p className="whitespace-nowrap text-xs text-muted-foreground">
+                        Kết thúc: {formatDateOnly(sub.endsAt)}
+                      </p>
+                    </div>
+                  );
+                },
+              },
               {
                 key: "st",
                 header: "Trạng thái",
