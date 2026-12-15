@@ -56,6 +56,41 @@ type OaListResponse = { items?: OaRow[]; data?: OaRow[] } | OaRow[];
 type Filters = { status: string; workspaceId: string; oaId: string; keyword: string; limit: string };
 const initialFilters = (): Filters => ({ status: "", workspaceId: "", oaId: "", keyword: "", limit: "50" });
 
+/**
+ * Giá gửi một tin = giá mẫu (hoặc mặc định hệ thống) + giá các CTA.
+ * Nếu response list không kèm `ctaButtons` thì không đủ dữ kiện để tính đúng, nên lấy chi tiết
+ * mẫu (`GET /admin/templates/:id`, có `ctaButtons` + `unitPricePerMessage`) — chỉ cho các dòng đang hiển thị.
+ */
+function TemplatePriceCell({ row, defaultPrice }: { row: TemplateRow; defaultPrice?: number | string | null }) {
+  const listHasCta = Array.isArray(row.ctaButtons);
+  const detailFetcher = useCallback(
+    (token: string) => comviaFetch<TemplateRow>("/admin/templates/" + row.id, { token }),
+    [row.id],
+  );
+  const { data: detail, loading } = useComviaQuery(!listHasCta, detailFetcher);
+
+  const source = listHasCta ? row : detail;
+  const price = source
+    ? computeTemplateSendPrice({
+        templatePrice: source.unitPricePerMessage,
+        defaultPrice,
+        ctaButtons: source.ctaButtons,
+      })
+    : null;
+
+  if (!price) return loading ? <span className="text-muted-foreground">…</span> : <>—</>;
+  return (
+    <div className="whitespace-nowrap" title={`Giá mẫu ${formatVND(price.base)} + CTA ${formatVND(price.cta)}`}>
+      <p className="font-medium text-foreground">{formatVND(price.total)}</p>
+      {price.cta > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {formatVND(price.base)} + {formatVND(price.cta)} CTA
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export default function AdminTemplatesPage() {
   const [draft, setDraft] = useState<Filters>(initialFilters);
   const [applied, setApplied] = useState<Filters>(initialFilters);
@@ -222,27 +257,7 @@ export default function AdminTemplatesPage() {
               {
                 key: "price",
                 header: "Giá tiền",
-                cell: (row) => {
-                  const price = computeTemplateSendPrice({
-                    templatePrice: row.unitPricePerMessage,
-                    defaultPrice,
-                    ctaButtons: row.ctaButtons,
-                  });
-                  if (!price) return "—";
-                  return (
-                    <div
-                      className="whitespace-nowrap"
-                      title={`Giá mẫu ${formatVND(price.base)} + CTA ${formatVND(price.cta)}`}
-                    >
-                      <p className="font-medium text-foreground">{formatVND(price.total)}</p>
-                      {price.cta > 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          {formatVND(price.base)} + {formatVND(price.cta)} CTA
-                        </p>
-                      ) : null}
-                    </div>
-                  );
-                },
+                cell: (row) => <TemplatePriceCell row={row} defaultPrice={defaultPrice} />,
               },
               { key: "status", header: "Trạng thái", cell: (row) => row.status ? <EntityStatusBadge value={row.status} label={TEMPLATE_STATUS_LABELS[row.status.toUpperCase()]} /> : "—" },
               { key: "updated", header: "Cập nhật", cell: (row) => row.updatedAt ? new Date(row.updatedAt).toLocaleString("vi-VN") : "—" },
