@@ -6,7 +6,7 @@ import { HiOutlineAdjustmentsHorizontal, HiOutlineMagnifyingGlass } from "react-
 import { PageHeader } from "@/components/app/page-header";
 import { PageError, PageLoading } from "@/components/app/page-state";
 import { AdminRoleGate } from "@/components/admin/role-gate";
-import { FeedbackStatusBadge } from "@/components/feedback/feedback-badges";
+import { FeedbackCategoryBadge, FeedbackStatusBadge } from "@/components/feedback/feedback-badges";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
@@ -21,14 +21,21 @@ import {
   buildFeedbackQuery,
   formatFeedbackTime,
   type FeedbackCategory,
+  type FeedbackItem,
   type FeedbackListResponse,
 } from "@/lib/feedback";
 import { useComviaQuery } from "@/lib/use-comvia-query";
 
-const TABS = Object.entries(FEEDBACK_CATEGORY_LABELS) as Array<[FeedbackCategory, string]>;
+/** `""` = không lọc danh mục (tab "Tất cả"). */
+type CategoryTab = FeedbackCategory | "";
+
+const TABS: Array<[CategoryTab, string]> = [
+  ["", "Tất cả"],
+  ...(Object.entries(FEEDBACK_CATEGORY_LABELS) as Array<[FeedbackCategory, string]>),
+];
 
 export default function AdminFeedbacksPage() {
-  const [category, setCategory] = useState<FeedbackCategory>("COMVIA");
+  const [category, setCategory] = useState<CategoryTab>("");
   const [page, setPage] = useState(1);
   const [appliedStatus, setAppliedStatus] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
@@ -55,7 +62,7 @@ export default function AdminFeedbacksPage() {
     setPage(1);
   }
 
-  function changeCategory(next: FeedbackCategory) {
+  function changeCategory(next: CategoryTab) {
     if (next === category) return;
     setCategory(next);
     setPage(1);
@@ -68,7 +75,7 @@ export default function AdminFeedbacksPage() {
       <div role="tablist" aria-label="Danh mục góp ý" className="mb-4 flex gap-2">
         {TABS.map(([value, label]) => (
           <button
-            key={value}
+            key={value || "ALL"}
             type="button"
             role="tab"
             aria-selected={category === value}
@@ -148,6 +155,10 @@ export default function AdminFeedbacksPage() {
                   </Link>
                 ),
               },
+              // Tab "Tất cả" trộn cả hai danh mục nên cần cột để phân biệt.
+              ...(category === ""
+                ? [{ key: "cat", header: "Danh mục", cell: (r: FeedbackItem) => <FeedbackCategoryBadge category={r.category} /> }]
+                : []),
               {
                 key: "content",
                 header: "Nội dung",
