@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { getAccessToken } from "@/lib/auth";
 import { ComviaApiError, comviaFetch } from "@/lib/comviaFetch";
 import { FEEDBACK_REPLY_MAX, formatFeedbackTime, type FeedbackItem } from "@/lib/feedback";
+import { notifyFeedbackBadgeRefresh } from "@/lib/use-feedback-badge";
 import { useComviaQuery } from "@/lib/use-comvia-query";
 
 /** Form trả lời: mount lại theo `key` sau mỗi lần lưu để lấy lại giá trị mới từ server. */
@@ -42,6 +43,7 @@ function ReplyForm({ item, onSaved }: { item: FeedbackItem; onSaved: () => void 
         body: JSON.stringify({ reply: reply.trim() }),
       });
       showToast({ type: "success", message: replied ? "Đã cập nhật câu trả lời." : "Đã gửi câu trả lời." });
+      notifyFeedbackBadgeRefresh();
       onSaved();
     } catch (err) {
       setError(err instanceof ComviaApiError ? err.message : "Không lưu được câu trả lời. Vui lòng thử lại.");

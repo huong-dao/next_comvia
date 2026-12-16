@@ -29,7 +29,9 @@ import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { resolveWorkspaceIdFromPath } from "@/lib/workspace-session";
 import { SidebarUserCard } from "@/components/layout/sidebar-user-card";
 import { WorkspaceSwitcher, type WorkspaceRow } from "@/components/layout/workspace-switcher";
+import { NavCountBadge } from "@/components/feedback/feedback-nav-badge";
 import { isWorkspaceOwner } from "@/components/workspace/workspace-gate";
+import { useFeedbackBadgeCount } from "@/lib/use-feedback-badge";
 import Image from "next/image";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useStoredRole } from "@/lib/template-library";
@@ -45,6 +47,8 @@ type NavItem = {
   hideForRoles?: string[];
   /** Chỉ hiện khi user là OWNER của workspace đang chọn (ẩn cho tới khi biết role). */
   ownerOnly?: boolean;
+  /** Hiện số (đỏ) bên phải tên menu. */
+  badge?: "feedback";
 };
 
 /** Cùng thứ tự & nhãn như layout ban đầu; href map sang route thật trong app. */
@@ -132,6 +136,7 @@ const navItems: NavItem[] = [
     isActive: (p, w) => p.startsWith(workspacePath(w, "feedbacks")),
     ownerOnly: true,
     hideForRoles: ["ADMIN", "STAFF"],
+    badge: "feedback",
   },
   // {
   //   label: "Ví tiền",
@@ -161,6 +166,7 @@ const adminItems: Array<{
   label: string;
   href: string;
   icon: ComponentType<{ className?: string }>;
+  badge?: "feedback";
 }> = [
   { label: "Ng\u01b0\u1eddi d\u00f9ng", href: "/admin/users", icon: HiOutlineUsers },
   { label: "Workspaces", href: "/admin/workspaces", icon: HiOutlineRectangleStack },
@@ -172,7 +178,7 @@ const adminItems: Array<{
   { label: "T\u00e0i kho\u1ea3n c\u00f4ng ty", href: "/admin/money-accounts", icon: HiOutlineCreditCard },
   { label: "\u0110\u01a1n h\u00e0ng", href: "/admin/orders", icon: HiOutlineShoppingCart },
   { label: "L\u1ecbch s\u1eed ho\u1ea1t \u0111\u1ed9ng", href: "/admin/audit-logs", icon: HiOutlineClipboardDocumentList },
-  { label: "G\u00f3p \u00fd", href: "/admin/feedbacks", icon: HiOutlineChatBubbleLeftEllipsis },
+  { label: "G\u00f3p \u00fd", href: "/admin/feedbacks", icon: HiOutlineChatBubbleLeftEllipsis, badge: "feedback" },
   { label: "C\u1ea5u h\u00ecnh chung", href: "/admin/config", icon: HiOutlineCog6Tooth },
 ];
 
@@ -198,6 +204,11 @@ export function WorkspaceSidebar({
     [workspaces, currentWorkspaceId],
   );
   const isOwner = isWorkspaceOwner(workspaceRole);
+  // Admin: số góp ý chưa trả lời. Owner: số góp ý đã được trả lời mà chưa đọc. Chỉ gọi API khi menu thật sự hiện.
+  const feedbackBadge = useFeedbackBadgeCount(
+    isAdmin ? "admin" : isOwner ? "owner" : null,
+    currentWorkspaceId || undefined,
+  );
   const visibleNavItems = navItems.filter(
     (item) => !item.hideForRoles?.includes(userRole) && (!item.ownerOnly || isOwner),
   );
@@ -275,7 +286,7 @@ export function WorkspaceSidebar({
                 key={item.label}
                 href={href}
                 className={cn(
-                  "flex items-center rounded-lg border-transparent py-2 text-sm font-semibold text-muted-foreground transition",
+                  "relative flex items-center rounded-lg border-transparent py-2 text-sm font-semibold text-muted-foreground transition",
                   isCompact ? "justify-center px-2" : "gap-3 px-4",
                   active
                     ? "border-border/70 bg-surface-muted text-secondary shadow-[inset_3px_0_0_0_var(--color-primary)]"
@@ -286,6 +297,7 @@ export function WorkspaceSidebar({
               >
                 <Icon className="size-[20px] shrink-0" />
                 {!isCompact ? item.label : null}
+                {item.badge === "feedback" ? <NavCountBadge count={feedbackBadge} compact={isCompact} /> : null}
               </Link>
             );
           })}
@@ -324,6 +336,7 @@ export function WorkspaceSidebar({
                       >
                         <Icon className="size-4 shrink-0" />
                         {item.label}
+                        {item.badge === "feedback" ? <NavCountBadge count={feedbackBadge} /> : null}
                       </Link>
                     );
                   })}

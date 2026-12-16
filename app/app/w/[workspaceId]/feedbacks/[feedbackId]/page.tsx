@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { PageError, PageForbidden, PageLoading } from "@/components/app/page-state";
 import { FeedbackDetailCard } from "@/components/feedback/feedback-detail-card";
@@ -13,6 +13,7 @@ import { comviaFetch } from "@/lib/comviaFetch";
 import { formatFeedbackTime, type FeedbackItem } from "@/lib/feedback";
 import { workspacePath } from "@/lib/paths";
 import { workspaceHeader } from "@/lib/subscription";
+import { notifyFeedbackBadgeRefresh } from "@/lib/use-feedback-badge";
 import { useComviaQuery } from "@/lib/use-comvia-query";
 
 export default function FeedbackDetailPage() {
@@ -31,6 +32,12 @@ export default function FeedbackDetailPage() {
   const { data, loading, error, refetch } = useComviaQuery(Boolean(workspaceId && feedbackId) && owner, fetcher);
 
   const listHref = workspacePath(workspaceId, "feedbacks");
+
+  // BE tự đánh dấu đã đọc khi mở chi tiết → làm mới số trên menu.
+  const loadedId = data?.id;
+  useEffect(() => {
+    if (loadedId) notifyFeedbackBadgeRefresh();
+  }, [loadedId]);
 
   if (!owner) {
     return <PageForbidden message="Chỉ Owner được gửi và xem góp ý." backHref={workspacePath(workspaceId, "dashboard")} />;

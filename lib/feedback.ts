@@ -14,6 +14,8 @@ export type FeedbackItem = {
   reply: string | null;
   repliedAt: string | null;
   createdAt: string;
+  /** Chỉ có ở API Owner: đã có trả lời mà Owner chưa đọc bản mới nhất. */
+  isUnread?: boolean;
   /** Chỉ có ở API Admin. */
   workspaceId?: string;
   repliedById?: string | null;

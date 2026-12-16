@@ -150,12 +150,17 @@ export default function FeedbacksPage() {
             key: "title",
             header: "Tiêu đề",
             cell: (r) => (
-              <Link
-                className="font-medium text-primary hover:underline"
-                href={workspacePath(workspaceId, "feedbacks", r.id)}
-              >
-                {r.title}
-              </Link>
+              <span className="inline-flex items-center gap-2">
+                {r.isUnread ? (
+                  <span className="size-2 shrink-0 rounded-full bg-danger" role="img" aria-label="Có trả lời chưa đọc" />
+                ) : null}
+                <Link
+                  className={r.isUnread ? "font-bold text-primary hover:underline" : "font-medium text-primary hover:underline"}
+                  href={workspacePath(workspaceId, "feedbacks", r.id)}
+                >
+                  {r.title}
+                </Link>
+              </span>
             ),
           },
           { key: "cat", header: "Danh mục", cell: (r) => <FeedbackCategoryBadge category={r.category} /> },
