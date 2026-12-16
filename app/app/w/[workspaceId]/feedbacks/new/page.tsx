@@ -8,15 +8,13 @@ import { PageForbidden } from "@/components/app/page-state";
 import { isWorkspaceOwner, useWorkspaceContext } from "@/components/workspace/workspace-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { getAccessToken } from "@/lib/auth";
 import { ComviaApiError, comviaFetch } from "@/lib/comviaFetch";
 import {
-  FEEDBACK_CATEGORY_LABELS,
   FEEDBACK_CONTENT_MAX,
   FEEDBACK_TITLE_MAX,
-  FEEDBACK_WEBSITE_MAX,
   type FeedbackCategory,
   type FeedbackItem,
 } from "@/lib/feedback";
@@ -31,10 +29,8 @@ export default function NewFeedbackPage() {
   const owner = isWorkspaceOwner(role);
   const { showToast } = useToast();
 
-  const [category, setCategory] = useState<FeedbackCategory>("COMVIA");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [website, setWebsite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,9 +40,7 @@ export default function NewFeedbackPage() {
     return <PageForbidden message="Chỉ Owner được gửi và xem góp ý." backHref={workspacePath(workspaceId, "dashboard")} />;
   }
 
-  const isFirmOps = category === "FIRMOPS";
-  const canSubmit =
-    title.trim().length > 0 && content.trim().length > 0 && (!isFirmOps || website.trim().length > 0) && !busy;
+  const canSubmit = title.trim().length > 0 && content.trim().length > 0 && !busy;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -62,11 +56,10 @@ export default function NewFeedbackPage() {
         token,
         headers: workspaceHeader(workspaceId),
         body: JSON.stringify({
-          category,
+          // Owner không chọn danh mục: góp ý tạo từ app luôn thuộc Comvia.
+          category: "COMVIA" satisfies FeedbackCategory,
           title: title.trim(),
           content: content.trim(),
-          // BE bỏ qua `website` khi COMVIA; chỉ gửi khi FIRMOPS để tránh gửi dữ liệu thừa.
-          ...(isFirmOps ? { website: website.trim() } : {}),
         }),
       });
       showToast({ type: "success", message: "Đã gửi góp ý." });
@@ -94,40 +87,6 @@ export default function NewFeedbackPage() {
           <p className="rounded-xl border border-amber-400/60 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
             Nội dung góp ý chỉ nhập một lần khi tạo, sau khi gửi không thể sửa hoặc xóa.
           </p>
-
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground" htmlFor="fb-category">
-              Danh mục
-            </label>
-            <Select
-              id="fb-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as FeedbackCategory)}
-              disabled={busy}
-            >
-              {Object.entries(FEEDBACK_CATEGORY_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          {isFirmOps ? (
-            <div>
-              <label className="mb-1 block text-xs text-muted-foreground" htmlFor="fb-website">
-                Website <span className="text-danger">*</span>
-              </label>
-              <Input
-                id="fb-website"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                placeholder="Website bạn đang dùng Comvia FirmOps"
-                maxLength={FEEDBACK_WEBSITE_MAX}
-                disabled={busy}
-              />
-            </div>
-          ) : null}
 
           <div>
             <label className="mb-1 block text-xs text-muted-foreground" htmlFor="fb-title">
