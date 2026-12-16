@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   HiBars3BottomLeft,
   HiOutlineBuildingOffice2,
+  HiOutlineChatBubbleLeftEllipsis,
   HiOutlineChatBubbleLeftRight,
   HiOutlineClipboardDocumentList,
   HiOutlineCog6Tooth,
@@ -123,6 +124,15 @@ const navItems: NavItem[] = [
     isActive: (p, w) => p.startsWith(workspacePath(w, "orders")),
     ownerOnly: true,
   },
+  {
+    // BR-FEEDBACK-01: chỉ OWNER dùng /feedbacks* (Member/Staff/Admin → 403).
+    label: "Góp ý",
+    icon: HiOutlineChatBubbleLeftEllipsis,
+    href: (w) => workspacePath(w, "feedbacks"),
+    isActive: (p, w) => p.startsWith(workspacePath(w, "feedbacks")),
+    ownerOnly: true,
+    hideForRoles: ["ADMIN", "STAFF"],
+  },
   // {
   //   label: "Ví tiền",
   //   icon: HiOutlineCreditCard,
@@ -162,6 +172,7 @@ const adminItems: Array<{
   { label: "T\u00e0i kho\u1ea3n c\u00f4ng ty", href: "/admin/money-accounts", icon: HiOutlineCreditCard },
   { label: "\u0110\u01a1n h\u00e0ng", href: "/admin/orders", icon: HiOutlineShoppingCart },
   { label: "L\u1ecbch s\u1eed ho\u1ea1t \u0111\u1ed9ng", href: "/admin/audit-logs", icon: HiOutlineClipboardDocumentList },
+  { label: "G\u00f3p \u00fd", href: "/admin/feedbacks", icon: HiOutlineChatBubbleLeftEllipsis },
   { label: "C\u1ea5u h\u00ecnh chung", href: "/admin/config", icon: HiOutlineCog6Tooth },
 ];
 

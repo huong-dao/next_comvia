@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   HiBars3BottomLeft,
+  HiOutlineChatBubbleLeftEllipsis,
   HiOutlineClipboardDocumentList,
   HiOutlineCreditCard,
   HiOutlineCurrencyDollar,
@@ -46,6 +47,12 @@ const adminNav: NavItem[] = [
     icon: HiOutlineShoppingCart,
     href: "/admin/orders",
     match: (p) => p.startsWith("/admin/orders"),
+  },
+  {
+    label: "Góp ý",
+    icon: HiOutlineChatBubbleLeftEllipsis,
+    href: "/admin/feedbacks",
+    match: (p) => p.startsWith("/admin/feedbacks"),
   },
   {
     label: "Lịch sử hoạt động",
